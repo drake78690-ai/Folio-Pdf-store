@@ -4,10 +4,449 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Folio — Cloud PDF Library</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="css/styles.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap');
+
+    :root {
+      --bg: #171411;
+      --bg-elevated: #211c17;
+      --bg-glass: rgba(23, 20, 17, 0.78);
+      --surface: #26201b;
+      --surface-hover: #302822;
+      --border: rgba(236, 219, 196, 0.10);
+      --text: #f3ece2;
+      --text-muted: #b5a694;
+      --accent: #d4a373;
+      --accent-hover: #e2b486;
+      --accent-soft: rgba(212, 163, 115, 0.15);
+      --danger: #d96b6b;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 16px;
+    }
+
+    [data-theme="light"] {
+      --bg: #f6f1e9;
+      --bg-elevated: #fbf8f2;
+      --bg-glass: rgba(246, 241, 233, 0.82);
+      --surface: #efe7da;
+      --surface-hover: #e6dccb;
+      --border: rgba(58, 46, 36, 0.10);
+      --text: #2a221c;
+      --text-muted: #6e5d4f;
+      --accent: #9c6644;
+      --accent-hover: #805236;
+      --accent-soft: rgba(156, 102, 68, 0.12);
+      --danger: #b84242;
+      --shadow: 0 10px 28px rgba(58, 46, 36, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      transition: background 0.25s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .hidden { display: none !important; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      font-size: 18px;
+    }
+
+    .brand h1 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+
+    .actions { display: flex; align-items: center; gap: 8px; }
+
+    button, .btn {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover { background: var(--surface-hover); }
+    button:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #1c1612;
+      border-color: transparent;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-icon {
+      padding: 9px;
+      width: 38px;
+      height: 38px;
+      justify-content: center;
+    }
+
+    .btn-danger { color: var(--danger); }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 80px;
+    }
+
+    .banner {
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .search-wrap { position: relative; flex: 1 1 260px; max-width: 420px; }
+
+    .search-wrap input {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .search-wrap input:focus { border-color: var(--accent); }
+
+    .pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 22px;
+    }
+
+    .pill {
+      padding: 7px 14px;
+      font-size: 13px;
+      white-space: nowrap;
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+    }
+
+    .pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .shelf-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 20px;
+    }
+
+    .book-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .book-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+      border-color: var(--accent);
+    }
+
+    .cover {
+      aspect-ratio: 3 / 4;
+      border-radius: 10px;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #f9f3ea;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 6px 0 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .cover::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(0,0,0,0.22));
+      pointer-events: none;
+    }
+
+    .cover-cat {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      opacity: 0.8;
+      position: relative;
+    }
+
+    .cover-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 18px;
+      line-height: 1.25;
+      font-weight: 500;
+      position: relative;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .cover-author { font-size: 12px; opacity: 0.82; position: relative; }
+
+    .book-meta { display: flex; flex-direction: column; gap: 6px; }
+
+    .book-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .progress-bar {
+      height: 4px;
+      border-radius: 99px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+
+    .card-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 2px;
+    }
+    .card-actions button { padding: 5px 9px; font-size: 12px; }
+
+    .shelf-list { display: flex; flex-direction: column; gap: 10px; }
+    .shelf-list .book-card { flex-direction: row; align-items: center; padding: 12px 16px; }
+    .shelf-list .cover { width: 52px; height: 70px; aspect-ratio: auto; padding: 6px; flex-shrink: 0; }
+    .shelf-list .cover-cat, .shelf-list .cover-author { display: none; }
+    .shelf-list .cover-title { font-size: 10px; -webkit-line-clamp: 3; }
+    .shelf-list .book-meta { flex: 1; min-width: 0; }
+
+    .empty-state { text-align: center; padding: 64px 20px; color: var(--text-muted); }
+    .empty-state h2 {
+      font-family: 'Newsreader', Georgia, serif;
+      color: var(--text);
+      font-size: 26px;
+      margin-bottom: 8px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(10, 8, 6, 0.72);
+      backdrop-filter: blur(8px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal h2 { font-family: 'Newsreader', Georgia, serif; font-size: 24px; font-weight: 500; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; color: var(--text-muted); }
+    .field input, .field select {
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--accent); }
+
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+    /* Reader Overlay */
+    .reader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .reader-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .reader-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 18px;
+      max-width: 300px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reader-controls { display: flex; align-items: center; gap: 8px; }
+
+    .reader-controls input {
+      width: 58px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+
+    .zoom-group .btn-icon {
+      border: none;
+      background: transparent;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+    }
+
+    .zoom-level {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      min-width: 44px;
+      text-align: center;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+    }
+    .zoom-level:hover { color: var(--text); background: var(--surface-hover); }
+
+    .reader-stage {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      justify-content: safe center;
+      align-items: flex-start;
+      padding: 24px 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #pdfCanvas {
+      display: block;
+      border-radius: 6px;
+      box-shadow: var(--shadow);
+      background: #fff;
+      flex-shrink: 0;
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -26,7 +465,7 @@
 
   <main class="container">
     <div id="configBanner" class="banner hidden">
-      <strong>Local preview mode:</strong> Add your Firebase config inside <code>js/firebase-config.js</code> to sync books across devices and keep PDFs off your phone storage. Right now sample metadata is shown so you can explore the UI.
+      <strong>Local preview mode:</strong> Paste your Firebase config into the <code>firebaseConfig</code> object in this file to sync books across devices and keep PDFs off your phone storage. Right now sample metadata is shown so you can explore the UI immediately.
     </div>
 
     <div class="controls">
@@ -39,7 +478,6 @@
     </div>
 
     <div id="categoryPills" class="pills"></div>
-
     <section id="libraryGrid" class="shelf-grid"></section>
 
     <div id="emptyState" class="empty-state hidden">
@@ -124,9 +562,491 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module">
+    // Paste your Firebase Web App config below:
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const isFirebaseConfigured =
+      firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_");
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const COVER_PALETTES = [
+      "linear-gradient(155deg, #4b3832, #2b211e)",
+      "linear-gradient(155deg, #3c4f44, #222e27)",
+      "linear-gradient(155deg, #3a4659, #1f2733)",
+      "linear-gradient(155deg, #5e3c3c, #331f1f)",
+      "linear-gradient(155deg, #594a36, #2e251b)",
+      "linear-gradient(155deg, #4a3f55, #27202e)"
+    ];
+
+    const DEMO_BOOKS = [
+      {
+        id: "demo-1",
+        title: "Phillips' Science of Dental Materials",
+        author: "Kenneth J. Anusavice",
+        category: "Dental Materials",
+        favorite: true,
+        lastPage: 42,
+        totalPages: 580,
+        updatedAt: Date.now() - 1000 * 60 * 30,
+        pdfUrl: ""
+      },
+      {
+        id: "demo-2",
+        title: "Textbook of Prosthodontics",
+        author: "Deepak Nallaswamy",
+        category: "Prosthodontics",
+        favorite: true,
+        lastPage: 18,
+        totalPages: 840,
+        updatedAt: Date.now() - 1000 * 60 * 60 * 6,
+        pdfUrl: ""
+      },
+      {
+        id: "demo-3",
+        title: "Shafer's Textbook of Oral Pathology",
+        author: "R. Rajendran",
+        category: "Oral Pathology",
+        favorite: false,
+        lastPage: 5,
+        totalPages: 960,
+        updatedAt: Date.now() - 1000 * 60 * 60 * 24,
+        pdfUrl: ""
+      }
+    ];
+
+    const MIN_SCALE = 0.5;
+    const MAX_SCALE = 3.0;
+    const ZOOM_STEP = 0.2;
+
+    let state = {
+      user: null,
+      books: [],
+      activeCategory: "All",
+      search: "",
+      listView: false,
+      readerBook: null,
+      pdfDoc: null,
+      pageNum: 1,
+      scale: 1.25
+    };
+
+    let fb = null;
+    const $ = (id) => document.getElementById(id);
+    const libraryGrid = $("libraryGrid");
+    const categoryPills = $("categoryPills");
+    const emptyState = $("emptyState");
+    const configBanner = $("configBanner");
+
+    // Theme
+    const savedTheme = localStorage.getItem("folio-theme") || "dark";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    $("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
+
+    $("themeToggle").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("folio-theme", next);
+      $("themeToggle").textContent = next === "dark" ? "☀️" : "🌙";
+    });
+
+    // View toggle
+    $("viewToggle").addEventListener("click", () => {
+      state.listView = !state.listView;
+      libraryGrid.className = state.listView ? "shelf-list" : "shelf-grid";
+      $("viewToggle").textContent = state.listView ? "Shelf View" : "List View";
+    });
+
+    // Search
+    $("searchInput").addEventListener("input", (e) => {
+      state.search = e.target.value.trim().toLowerCase();
+      renderBooks();
+    });
+
+    function getCoverGradient(str) {
+      let h = 0;
+      for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+      return COVER_PALETTES[h % COVER_PALETTES.length];
+    }
+
+    async function init() {
+      if (!isFirebaseConfigured) {
+        configBanner.classList.remove("hidden");
+        state.books = [...DEMO_BOOKS];
+        renderCategories();
+        renderBooks();
+        return;
+      }
+
+      const [{ initializeApp }, authMod, fsMod, stMod] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"),
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js")
+      ]);
+
+      const app = initializeApp(firebaseConfig);
+      fb = {
+        auth: authMod.getAuth(app),
+        db: fsMod.getFirestore(app),
+        storage: stMod.getStorage(app),
+        authMod,
+        fsMod,
+        stMod
+      };
+
+      fb.authMod.onAuthStateChanged(fb.auth, async (user) => {
+        state.user = user;
+        $("authBtn").textContent = user ? "Sign Out" : "Sign In";
+        if (user) {
+          await loadCloudBooks();
+        } else {
+          state.books = [];
+          renderCategories();
+          renderBooks();
+        }
+      });
+    }
+
+    async function loadCloudBooks() {
+      if (!fb || !state.user) return;
+      const col = fb.fsMod.collection(fb.db, "users", state.user.uid, "books");
+      const snap = await fb.fsMod.getDocs(col);
+      state.books = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      renderCategories();
+      renderBooks();
+    }
+
+    function renderCategories() {
+      const custom = [...new Set(state.books.map((b) => b.category).filter(Boolean))];
+      const pills = ["All", "Favorites", "Recently Read", ...custom];
+      categoryPills.innerHTML = "";
+      pills.forEach((cat) => {
+        const btn = document.createElement("button");
+        btn.className = "pill" + (state.activeCategory === cat ? " active" : "");
+        btn.textContent = cat;
+        btn.onclick = () => {
+          state.activeCategory = cat;
+          renderCategories();
+          renderBooks();
+        };
+        categoryPills.appendChild(btn);
+      });
+    }
+
+    function renderBooks() {
+      let list = [...state.books];
+      if (state.activeCategory === "Favorites") {
+        list = list.filter((b) => b.favorite);
+      } else if (state.activeCategory === "Recently Read") {
+        list = list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 10);
+      } else if (state.activeCategory !== "All") {
+        list = list.filter((b) => b.category === state.activeCategory);
+      }
+
+      if (state.search) {
+        list = list.filter(
+          (b) =>
+            (b.title || "").toLowerCase().includes(state.search) ||
+            (b.author || "").toLowerCase().includes(state.search) ||
+            (b.category || "").toLowerCase().includes(state.search)
+        );
+      }
+
+      libraryGrid.innerHTML = "";
+      if (list.length === 0) {
+        emptyState.classList.remove("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+
+      list.forEach((book) => {
+        const pct = book.totalPages ? Math.min(100, Math.round(((book.lastPage || 1) / book.totalPages) * 100)) : 0;
+        const card = document.createElement("article");
+        card.className = "book-card";
+        card.innerHTML = `
+          <div class="cover" style="background:${getCoverGradient(book.title || "Folio")}">
+            <span class="cover-cat">${book.category || "Book"}</span>
+            <div class="cover-title">${book.title}</div>
+            <span class="cover-author">${book.author || "Unknown Author"}</span>
+          </div>
+          <div class="book-meta">
+            <div class="book-title" title="${book.title}">${book.title}</div>
+            <div class="book-sub">
+              <span>${book.author || "—"}</span>
+              <span>p. ${book.lastPage || 1}${book.totalPages ? "/" + book.totalPages : ""}</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <div class="card-actions">
+              <button data-fav="${book.id}">${book.favorite ? "★ Saved" : "☆ Save"}</button>
+              <button class="btn-danger" data-del="${book.id}">Delete</button>
+            </div>
+          </div>
+        `;
+
+        card.addEventListener("click", (e) => {
+          if (e.target.closest("button")) return;
+          openReader(book);
+        });
+
+        card.querySelector("[data-fav]").addEventListener("click", async () => {
+          book.favorite = !book.favorite;
+          if (fb && state.user) {
+            const ref = fb.fsMod.doc(fb.db, "users", state.user.uid, "books", book.id);
+            await fb.fsMod.updateDoc(ref, { favorite: book.favorite });
+          }
+          renderBooks();
+        });
+
+        card.querySelector("[data-del]").addEventListener("click", async () => {
+          if (!confirm(`Remove "${book.title}" from your shelf?`)) return;
+          if (fb && state.user) {
+            await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, "users", state.user.uid, "books", book.id));
+            if (book.storagePath) {
+              await fb.stMod.deleteObject(fb.stMod.ref(fb.storage, book.storagePath)).catch(() => {});
+            }
+          }
+          state.books = state.books.filter((b) => b.id !== book.id);
+          renderCategories();
+          renderBooks();
+        });
+
+        libraryGrid.appendChild(card);
+      });
+    }
+
+    // Modals
+    $("uploadBtn").addEventListener("click", () => {
+      if (isFirebaseConfigured && !state.user) {
+        $("authModal").classList.remove("hidden");
+        return;
+      }
+      $("uploadModal").classList.remove("hidden");
+    });
+    $("cancelUpload").addEventListener("click", () => $("uploadModal").classList.add("hidden"));
+
+    $("authBtn").addEventListener("click", async () => {
+      if (fb && state.user) {
+        await fb.authMod.signOut(fb.auth);
+      } else {
+        $("authModal").classList.remove("hidden");
+      }
+    });
+    $("cancelAuth").addEventListener("click", () => $("authModal").classList.add("hidden"));
+
+    $("authForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!fb) {
+        $("authStatus").textContent = "Paste your Firebase config into firebaseConfig first.";
+        return;
+      }
+      const email = $("authEmail").value.trim();
+      const pass = $("authPassword").value;
+      $("authStatus").textContent = "";
+      try {
+        await fb.authMod.signInWithEmailAndPassword(fb.auth, email, pass);
+      } catch {
+        try {
+          await fb.authMod.createUserWithEmailAndPassword(fb.auth, email, pass);
+        } catch (err) {
+          $("authStatus").textContent = err.message;
+          return;
+        }
+      }
+      $("authModal").classList.add("hidden");
+    });
+
+    $("googleSignInBtn").addEventListener("click", async () => {
+      if (!fb) {
+        $("authStatus").textContent = "Paste your Firebase config into firebaseConfig first.";
+        return;
+      }
+      const provider = new fb.authMod.GoogleAuthProvider();
+      await fb.authMod.signInWithPopup(fb.auth, provider);
+      $("authModal").classList.add("hidden");
+    });
+
+    $("uploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = $("bookFile").files[0];
+      if (!file) return;
+
+      const title = $("bookTitle").value.trim();
+      const author = $("bookAuthor").value.trim();
+      const category = $("bookCategory").value.trim() || "General";
+
+      if (!fb || !state.user) {
+        const blobUrl = URL.createObjectURL(file);
+        state.books.unshift({
+          id: "local-" + Date.now(),
+          title,
+          author,
+          category,
+          favorite: false,
+          lastPage: 1,
+          totalPages: 0,
+          updatedAt: Date.now(),
+          pdfUrl: blobUrl
+        });
+        renderCategories();
+        renderBooks();
+        $("uploadForm").reset();
+        $("uploadModal").classList.add("hidden");
+        return;
+      }
+
+      $("uploadStatus").textContent = "Uploading PDF to cloud...";
+      const storagePath = `users/${state.user.uid}/books/${Date.now()}-${file.name}`;
+      const fileRef = fb.stMod.ref(fb.storage, storagePath);
+      await fb.stMod.uploadBytes(fileRef, file);
+      const pdfUrl = await fb.stMod.getDownloadURL(fileRef);
+
+      await fb.fsMod.addDoc(fb.fsMod.collection(fb.db, "users", state.user.uid, "books"), {
+        title,
+        author,
+        category,
+        favorite: false,
+        lastPage: 1,
+        totalPages: 0,
+        pdfUrl,
+        storagePath,
+        updatedAt: Date.now()
+      });
+
+      $("uploadStatus").textContent = "";
+      $("uploadForm").reset();
+      $("uploadModal").classList.add("hidden");
+      await loadCloudBooks();
+    });
+
+    function updateZoomLabel() {
+      const el = $("zoomReset");
+      if (el) el.textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    async function openReader(book) {
+      if (!book.pdfUrl) {
+        alert("This is a sample shelf item. Upload a real PDF to open it in the reader!");
+        return;
+      }
+      state.readerBook = book;
+      state.pageNum = book.lastPage || 1;
+      $("readerTitle").textContent = book.title;
+      $("readerOverlay").classList.remove("hidden");
+
+      const doc = await pdfjsLib.getDocument(book.pdfUrl).promise;
+      state.pdfDoc = doc;
+      book.totalPages = doc.numPages;
+      $("pageCount").textContent = `/ ${doc.numPages}`;
+      $("pageJump").max = doc.numPages;
+      await renderPage();
+    }
+
+    async function renderPage() {
+      if (!state.pdfDoc) return;
+      const page = await state.pdfDoc.getPage(state.pageNum);
+      const dpr = window.devicePixelRatio || 1;
+      const viewport = page.getViewport({ scale: state.scale });
+      const canvas = $("pdfCanvas");
+      const ctx = canvas.getContext("2d");
+
+      canvas.width = Math.floor(viewport.width * dpr);
+      canvas.height = Math.floor(viewport.height * dpr);
+      canvas.style.width = `${Math.floor(viewport.width)}px`;
+      canvas.style.height = `${Math.floor(viewport.height)}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      $("pageJump").value = state.pageNum;
+      updateZoomLabel();
+
+      if (state.readerBook) {
+        state.readerBook.lastPage = state.pageNum;
+        state.readerBook.updatedAt = Date.now();
+        if (fb && state.user) {
+          const ref = fb.fsMod.doc(fb.db, "users", state.user.uid, "books", state.readerBook.id);
+          await fb.fsMod.updateDoc(ref, {
+            lastPage: state.pageNum,
+            totalPages: state.pdfDoc.numPages,
+            updatedAt: Date.now()
+          });
+        }
+      }
+    }
+
+    $("closeReader").addEventListener("click", () => {
+      $("readerOverlay").classList.add("hidden");
+      state.pdfDoc = null;
+      renderBooks();
+    });
+    $("prevPage").addEventListener("click", () => {
+      if (state.pageNum > 1) { state.pageNum--; renderPage(); }
+    });
+    $("nextPage").addEventListener("click", () => {
+      if (state.pdfDoc && state.pageNum < state.pdfDoc.numPages) { state.pageNum++; renderPage(); }
+    });
+    $("pageJump").addEventListener("change", (e) => {
+      const n = parseInt(e.target.value, 10);
+      if (state.pdfDoc && n >= 1 && n <= state.pdfDoc.numPages) { state.pageNum = n; renderPage(); }
+    });
+
+    $("zoomIn").addEventListener("click", () => {
+      state.scale = Math.min(MAX_SCALE, +(state.scale + ZOOM_STEP).toFixed(2));
+      renderPage();
+    });
+    $("zoomOut").addEventListener("click", () => {
+      state.scale = Math.max(MIN_SCALE, +(state.scale - ZOOM_STEP).toFixed(2));
+      renderPage();
+    });
+    $("zoomReset").addEventListener("click", () => {
+      state.scale = 1.0;
+      renderPage();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if ($("readerOverlay").classList.contains("hidden") || !state.pdfDoc) return;
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        state.scale = Math.min(MAX_SCALE, +(state.scale + ZOOM_STEP).toFixed(2));
+        renderPage();
+      } else if (e.key === "-") {
+        e.preventDefault();
+        state.scale = Math.max(MIN_SCALE, +(state.scale - ZOOM_STEP).toFixed(2));
+        renderPage();
+      } else if (e.key === "0") {
+        e.preventDefault();
+        state.scale = 1.0;
+        renderPage();
+      }
+    });
+
+    document.querySelector(".reader-stage").addEventListener(
+      "wheel",
+      (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        if (!state.pdfDoc) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP;
+        state.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, +(state.scale + delta).toFixed(2)));
+        renderPage();
+      },
+      { passive: false }
+    );
+
+    init();
+  </script>
 </body>
 </html>
-```[cite: 3]
-
-Remember to also apply the matching `css/styles.css` and `js/app.js` updates from the previous message so the zoom buttons style properly and scale the canvas past 100%.
