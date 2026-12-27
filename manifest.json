@@ -1,0 +1,16 @@
+{
+  "name": "Folio — Cloud PDF Library",
+  "short_name": "Folio",
+  "description": "A cozy, minimalist cloud PDF library and reader.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1a1714",
+  "theme_color": "#1a1714",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
