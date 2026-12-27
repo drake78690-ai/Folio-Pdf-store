@@ -431,22 +431,48 @@
       flex: 1;
       overflow: auto;
       display: flex;
-      justify-content: safe center;
-      align-items: flex-start;
-      padding: 24px 16px;
+      flex-direction: column;
+      align-items: safe center;
+      padding: 24px 16px 64px;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-x pan-y; /* Free horizontal & vertical scrolling */
       overscroll-behavior: contain;
     }
 
-    #pdfCanvas {
-      display: block;
-      border-radius: 6px;
-      box-shadow: var(--shadow);
-      background: #fff;
-      flex-shrink: 0;
+    #pagesContainer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
       transform-origin: center top;
       will-change: transform;
+    }
+
+    .pdf-page-wrap {
+      position: relative;
+      background: #fff;
+      border-radius: 6px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .pdf-page-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .pdf-page-label {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      background: rgba(23, 20, 17, 0.65);
+      color: #f3ece2;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      pointer-events: none;
     }
   </style>
 </head>
@@ -531,8 +557,8 @@
         <button id="openDriveBtn" title="Open in Google Drive">↗</button>
       </div>
     </div>
-    <div class="reader-stage">
-      <canvas id="pdfCanvas"></canvas>
+    <div class="reader-stage" id="readerStage">
+      <div id="pagesContainer"></div>
     </div>
   </div>
 
@@ -787,10 +813,151 @@
       await fetchDrivePdfs();
     });
 
-    // PDF Reader (streams directly from Google Drive API alt=media)
+    // PDF Reader — Continuous Vertical Scroll + Lazy HiDPI Rendering + Pinch-to-Zoom
+    const stage = $("readerStage");
+    const pagesContainer = $("pagesContainer");
+    let pageObserver = null;
+    let pageWraps = [];
+    let renderToken = 0;
+
     function updateZoomLabel() {
       const el = $("zoomReset");
       if (el) el.textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    function saveProgress() {
+      if (state.readerBook && state.pdfDoc) {
+        state.progress[state.readerBook.id] = {
+          lastPage: state.pageNum,
+          totalPages: state.pdfDoc.numPages
+        };
+        localStorage.setItem("folio-progress", JSON.stringify(state.progress));
+      }
+    }
+
+    async function renderSinglePage(num, wrap, token) {
+      if (!state.pdfDoc || token !== renderToken) return;
+      if (wrap.dataset.renderedScale === String(state.scale)) return;
+
+      const page = await state.pdfDoc.getPage(num);
+      if (token !== renderToken) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const viewport = page.getViewport({ scale: state.scale });
+      const canvas = wrap.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+
+      const w = Math.floor(viewport.width);
+      const h = Math.floor(viewport.height);
+      wrap.style.width = `${w}px`;
+      wrap.style.height = `${h}px`;
+
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      if (token === renderToken) {
+        wrap.dataset.renderedScale = String(state.scale);
+      }
+    }
+
+    async function buildAllPages(scrollToPageNum = state.pageNum) {
+      if (!state.pdfDoc) return;
+      const token = ++renderToken;
+
+      if (pageObserver) pageObserver.disconnect();
+      pagesContainer.innerHTML = "";
+      pageWraps = [];
+
+      // Estimate initial page dimensions from page 1 for smooth scrollbar
+      const firstPage = await state.pdfDoc.getPage(1);
+      const firstViewport = firstPage.getViewport({ scale: state.scale });
+      const estW = Math.floor(firstViewport.width);
+      const estH = Math.floor(firstViewport.height);
+
+      for (let i = 1; i <= state.pdfDoc.numPages; i++) {
+        const wrap = document.createElement("div");
+        wrap.className = "pdf-page-wrap";
+        wrap.dataset.page = String(i);
+        wrap.style.width = `${estW}px`;
+        wrap.style.height = `${estH}px`;
+
+        const canvas = document.createElement("canvas");
+        const label = document.createElement("span");
+        label.className = "pdf-page-label";
+        label.textContent = `${i}`;
+
+        wrap.appendChild(canvas);
+        wrap.appendChild(label);
+        pagesContainer.appendChild(wrap);
+        pageWraps.push(wrap);
+      }
+
+      // Lazy-render pages as they approach the viewport
+      pageObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const num = Number(entry.target.dataset.page);
+              renderSinglePage(num, entry.target, token);
+            }
+          });
+        },
+        { root: stage, rootMargin: "600px 0px" }
+      );
+      pageWraps.forEach((w) => pageObserver.observe(w));
+
+      updateZoomLabel();
+      scrollToPage(scrollToPageNum, "instant");
+    }
+
+    function scrollToPage(num, behavior = "smooth") {
+      if (!state.pdfDoc || !pageWraps.length) return;
+      const clamped = Math.min(state.pdfDoc.numPages, Math.max(1, num));
+      state.pageNum = clamped;
+      $("pageJump").value = clamped;
+      const target = pageWraps[clamped - 1];
+      if (target) {
+        target.scrollIntoView({ behavior, block: "start", inline: "nearest" });
+        renderSinglePage(clamped, target, renderToken);
+      }
+      saveProgress();
+    }
+
+    // Track current visible page as the user scrolls vertically
+    let scrollTicking = false;
+    stage.addEventListener("scroll", () => {
+      if (!state.pdfDoc || !pageWraps.length || scrollTicking) return;
+      scrollTicking = true;
+      requestAnimationFrame(() => {
+        const stageRect = stage.getBoundingClientRect();
+        const centerLine = stageRect.top + stageRect.height * 0.35;
+        let current = state.pageNum;
+        for (let i = 0; i < pageWraps.length; i++) {
+          const r = pageWraps[i].getBoundingClientRect();
+          if (r.top <= centerLine && r.bottom >= centerLine) {
+            current = i + 1;
+            break;
+          }
+        }
+        if (current !== state.pageNum) {
+          state.pageNum = current;
+          $("pageJump").value = current;
+          saveProgress();
+        }
+        scrollTicking = false;
+      });
+    }, { passive: true });
+
+    async function applyZoom(newScale) {
+      const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, +newScale.toFixed(2)));
+      if (clamped === state.scale) return;
+      const keepPage = state.pageNum;
+      state.scale = clamped;
+      await buildAllPages(keepPage);
     }
 
     async function openReader(book) {
@@ -812,7 +979,7 @@
         $("pageCount").textContent = `/ ${doc.numPages}`;
         $("pageJump").max = doc.numPages;
         if (state.pageNum > doc.numPages) state.pageNum = 1;
-        await renderPage();
+        await buildAllPages(state.pageNum);
       } catch (err) {
         alert("Unable to stream PDF in-app. Opening in Google Drive instead.\n(" + err.message + ")");
         $("readerOverlay").classList.add("hidden");
@@ -820,81 +987,43 @@
       }
     }
 
-    async function renderPage() {
-      if (!state.pdfDoc) return;
-      const page = await state.pdfDoc.getPage(state.pageNum);
-      const dpr = window.devicePixelRatio || 1;
-      const viewport = page.getViewport({ scale: state.scale });
-      const canvas = $("pdfCanvas");
-      const ctx = canvas.getContext("2d");
-
-      canvas.width = Math.floor(viewport.width * dpr);
-      canvas.height = Math.floor(viewport.height * dpr);
-      canvas.style.width = `${Math.floor(viewport.width)}px`;
-      canvas.style.height = `${Math.floor(viewport.height)}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      await page.render({ canvasContext: ctx, viewport }).promise;
-      $("pageJump").value = state.pageNum;
-      updateZoomLabel();
-
-      if (state.readerBook) {
-        state.progress[state.readerBook.id] = {
-          lastPage: state.pageNum,
-          totalPages: state.pdfDoc.numPages
-        };
-        localStorage.setItem("folio-progress", JSON.stringify(state.progress));
-      }
-    }
-
     $("closeReader").addEventListener("click", () => {
       $("readerOverlay").classList.add("hidden");
+      if (pageObserver) pageObserver.disconnect();
+      renderToken++;
+      pagesContainer.innerHTML = "";
+      pageWraps = [];
       state.pdfDoc = null;
       renderBooks();
     });
     $("prevPage").addEventListener("click", () => {
-      if (state.pageNum > 1) { state.pageNum--; renderPage(); }
+      if (state.pageNum > 1) scrollToPage(state.pageNum - 1);
     });
     $("nextPage").addEventListener("click", () => {
-      if (state.pdfDoc && state.pageNum < state.pdfDoc.numPages) { state.pageNum++; renderPage(); }
+      if (state.pdfDoc && state.pageNum < state.pdfDoc.numPages) scrollToPage(state.pageNum + 1);
     });
     $("pageJump").addEventListener("change", (e) => {
       const n = parseInt(e.target.value, 10);
-      if (state.pdfDoc && n >= 1 && n <= state.pdfDoc.numPages) { state.pageNum = n; renderPage(); }
+      if (state.pdfDoc && n >= 1 && n <= state.pdfDoc.numPages) scrollToPage(n);
     });
 
-    $("zoomIn").addEventListener("click", () => {
-      state.scale = Math.min(MAX_SCALE, +(state.scale + ZOOM_STEP).toFixed(2));
-      renderPage();
-    });
-    $("zoomOut").addEventListener("click", () => {
-      state.scale = Math.max(MIN_SCALE, +(state.scale - ZOOM_STEP).toFixed(2));
-      renderPage();
-    });
-    $("zoomReset").addEventListener("click", () => {
-      state.scale = 1.0;
-      renderPage();
-    });
+    $("zoomIn").addEventListener("click", () => applyZoom(state.scale + ZOOM_STEP));
+    $("zoomOut").addEventListener("click", () => applyZoom(state.scale - ZOOM_STEP));
+    $("zoomReset").addEventListener("click", () => applyZoom(1.0));
 
     document.addEventListener("keydown", (e) => {
       if ($("readerOverlay").classList.contains("hidden") || !state.pdfDoc) return;
       if (e.key === "+" || e.key === "=") {
         e.preventDefault();
-        state.scale = Math.min(MAX_SCALE, +(state.scale + ZOOM_STEP).toFixed(2));
-        renderPage();
+        applyZoom(state.scale + ZOOM_STEP);
       } else if (e.key === "-") {
         e.preventDefault();
-        state.scale = Math.max(MIN_SCALE, +(state.scale - ZOOM_STEP).toFixed(2));
-        renderPage();
+        applyZoom(state.scale - ZOOM_STEP);
       } else if (e.key === "0") {
         e.preventDefault();
-        state.scale = 1.0;
-        renderPage();
+        applyZoom(1.0);
       }
     });
-
-    const stage = document.querySelector(".reader-stage");
-    const canvasEl = $("pdfCanvas");
 
     // Ctrl/Cmd + scroll wheel zoom
     stage.addEventListener(
@@ -904,8 +1033,7 @@
         if (!state.pdfDoc) return;
         e.preventDefault();
         const delta = e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP;
-        state.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, +(state.scale + delta).toFixed(2)));
-        renderPage();
+        applyZoom(state.scale + delta);
       },
       { passive: false }
     );
@@ -929,13 +1057,12 @@
         pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
         pinchStartScale = state.scale;
         pinchCurrentRatio = 1;
-        canvasEl.style.transition = "none";
+        pagesContainer.style.transition = "none";
       } else if (e.touches.length === 1) {
         const now = Date.now();
         if (now - lastTapTime < 280) {
           e.preventDefault();
-          state.scale = state.scale < 1.8 ? 2.0 : 1.0;
-          renderPage();
+          applyZoom(state.scale < 1.8 ? 2.0 : 1.0);
         }
         lastTapTime = now;
       }
@@ -952,7 +1079,7 @@
       const targetScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, pinchStartScale * rawRatio));
       pinchCurrentRatio = targetScale / pinchStartScale;
 
-      canvasEl.style.transform = `scale(${pinchCurrentRatio})`;
+      pagesContainer.style.transform = `scale(${pinchCurrentRatio})`;
       const el = $("zoomReset");
       if (el) el.textContent = `${Math.round(targetScale * 100)}%`;
     }, { passive: false });
@@ -966,15 +1093,8 @@
         Math.max(MIN_SCALE, +(pinchStartScale * pinchCurrentRatio).toFixed(2))
       );
 
-      const scrollRatioX = stage.scrollWidth ? stage.scrollLeft / stage.scrollWidth : 0;
-      const scrollRatioY = stage.scrollHeight ? stage.scrollTop / stage.scrollHeight : 0;
-
-      canvasEl.style.transform = "";
-      state.scale = newScale;
-      await renderPage();
-
-      stage.scrollLeft = scrollRatioX * stage.scrollWidth;
-      stage.scrollTop = scrollRatioY * stage.scrollHeight;
+      pagesContainer.style.transform = "";
+      await applyZoom(newScale);
     }
 
     stage.addEventListener("touchend", (e) => {
