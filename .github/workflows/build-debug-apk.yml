@@ -30,7 +30,7 @@ jobs:
       - name: Prepare web assets & install Capacitor
         run: |
           mkdir -p www
-          cp -r index.html manifest.json css js assets www/
+          cp -r index.html manifest.json assets www/
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Folio" "com.drake.folio" --web-dir www
