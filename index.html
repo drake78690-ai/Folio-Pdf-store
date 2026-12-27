@@ -131,8 +131,6 @@
       justify-content: center;
     }
 
-    .btn-danger { color: var(--danger); }
-
     .container {
       max-width: 1120px;
       margin: 0 auto;
@@ -250,7 +248,7 @@
 
     .cover-title {
       font-family: 'Newsreader', Georgia, serif;
-      font-size: 18px;
+      font-size: 17px;
       line-height: 1.25;
       font-weight: 500;
       position: relative;
@@ -260,7 +258,7 @@
       overflow: hidden;
     }
 
-    .cover-author { font-size: 12px; opacity: 0.82; position: relative; }
+    .cover-author { font-size: 11px; opacity: 0.82; position: relative; }
 
     .book-meta { display: flex; flex-direction: column; gap: 6px; }
 
@@ -325,7 +323,7 @@
 
     .modal {
       width: 100%;
-      max-width: 440px;
+      max-width: 460px;
       background: var(--bg-elevated);
       border: 1px solid var(--border);
       border-radius: 20px;
@@ -340,7 +338,7 @@
 
     .field { display: flex; flex-direction: column; gap: 6px; }
     .field label { font-size: 13px; color: var(--text-muted); }
-    .field input, .field select {
+    .field input {
       padding: 11px 14px;
       border-radius: 12px;
       border: 1px solid var(--border);
@@ -378,13 +376,13 @@
     .reader-title {
       font-family: 'Newsreader', Georgia, serif;
       font-size: 18px;
-      max-width: 300px;
+      max-width: 280px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .reader-controls { display: flex; align-items: center; gap: 8px; }
+    .reader-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .reader-controls input {
       width: 58px;
@@ -437,6 +435,8 @@
       align-items: flex-start;
       padding: 24px 16px;
       -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y; /* Free horizontal & vertical scrolling */
+      overscroll-behavior: contain;
     }
 
     #pdfCanvas {
@@ -445,6 +445,8 @@
       box-shadow: var(--shadow);
       background: #fff;
       flex-shrink: 0;
+      transform-origin: center top;
+      will-change: transform;
     }
   </style>
 </head>
@@ -457,20 +459,20 @@
       </div>
       <div class="actions">
         <button id="themeToggle" class="btn-icon" title="Toggle theme">☀️</button>
-        <button id="uploadBtn" class="btn-primary">+ Add Book</button>
-        <button id="authBtn">Sign In</button>
+        <button id="refreshBtn" title="Refresh Drive folder">↻ Sync</button>
+        <button id="settingsBtn" class="btn-primary">Drive Folder</button>
       </div>
     </div>
   </header>
 
   <main class="container">
     <div id="configBanner" class="banner hidden">
-      <strong>Local preview mode:</strong> Paste your Firebase config into the <code>firebaseConfig</code> object in this file to sync books across devices and keep PDFs off your phone storage. Right now sample metadata is shown so you can explore the UI immediately.
+      <strong>Connect a public Google Drive folder:</strong> Click <strong>Drive Folder</strong> above to enter your Google Drive API Key and shared folder link/ID. Any phone can read your books without signing into Gmail.
     </div>
 
     <div class="controls">
       <div class="search-wrap">
-        <input id="searchInput" type="search" placeholder="Search title, author, or subject..." />
+        <input id="searchInput" type="search" placeholder="Search title or folder..." />
       </div>
       <div class="actions">
         <button id="viewToggle" title="Switch Grid / List view">List View</button>
@@ -482,58 +484,29 @@
 
     <div id="emptyState" class="empty-state hidden">
       <h2>Your shelf is quiet</h2>
-      <p>Upload a PDF to keep it safe in the cloud and read from anywhere.</p>
+      <p>Upload PDFs to your shared Google Drive folder and tap <strong>↻ Sync</strong>.</p>
     </div>
   </main>
 
-  <!-- Upload Modal -->
-  <div id="uploadModal" class="modal-backdrop hidden">
-    <form id="uploadForm" class="modal">
-      <h2>Add a PDF Book</h2>
+  <!-- Drive Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <form id="settingsForm" class="modal">
+      <h2>Google Drive Folder</h2>
+      <p style="font-size:13px;color:var(--text-muted);line-height:1.45;">
+        Make sure your folder is set to <strong>Anyone with the link (Viewer)</strong>. Your API key and folder ID stay saved locally in this browser.
+      </p>
       <div class="field">
-        <label>PDF File</label>
-        <input id="bookFile" type="file" accept="application/pdf" required />
+        <label>Google Drive Folder URL or ID</label>
+        <input id="folderInput" type="text" placeholder="https://drive.google.com/drive/folders/..." required />
       </div>
       <div class="field">
-        <label>Title</label>
-        <input id="bookTitle" type="text" placeholder="e.g., Phillips' Science of Dental Materials" required />
+        <label>Google Drive API Key</label>
+        <input id="apiKeyInput" type="text" placeholder="AIzaSy..." required />
       </div>
-      <div class="field">
-        <label>Author</label>
-        <input id="bookAuthor" type="text" placeholder="e.g., Kenneth J. Anusavice" />
-      </div>
-      <div class="field">
-        <label>Category</label>
-        <input id="bookCategory" type="text" placeholder="e.g., Dental Materials, Prosthodontics, Fiction" />
-      </div>
-      <div id="uploadStatus" style="font-size:13px;color:var(--text-muted);"></div>
+      <div id="settingsStatus" style="font-size:13px;color:var(--danger);"></div>
       <div class="modal-footer">
-        <button type="button" id="cancelUpload">Cancel</button>
-        <button type="submit" class="btn-primary">Upload to Cloud</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- Auth Modal -->
-  <div id="authModal" class="modal-backdrop hidden">
-    <form id="authForm" class="modal">
-      <h2>Sign in to Folio</h2>
-      <p style="font-size:13px;color:var(--text-muted);">Access your cloud shelf from any browser without using phone storage.</p>
-      <div class="field">
-        <label>Email</label>
-        <input id="authEmail" type="email" required />
-      </div>
-      <div class="field">
-        <label>Password</label>
-        <input id="authPassword" type="password" minlength="6" required />
-      </div>
-      <div id="authStatus" style="font-size:13px;color:var(--danger);"></div>
-      <div class="modal-footer" style="justify-content:space-between;">
-        <button type="button" id="googleSignInBtn">Google Sign-In</button>
-        <div style="display:flex;gap:8px;">
-          <button type="button" id="cancelAuth">Cancel</button>
-          <button type="submit" class="btn-primary">Continue</button>
-        </div>
+        <button type="button" id="cancelSettings">Cancel</button>
+        <button type="submit" class="btn-primary">Save & Sync</button>
       </div>
     </form>
   </div>
@@ -555,6 +528,7 @@
           <button id="zoomReset" class="zoom-level" title="Reset zoom (0)">125%</button>
           <button id="zoomIn" class="btn-icon" title="Zoom in (+)">+</button>
         </div>
+        <button id="openDriveBtn" title="Open in Google Drive">↗</button>
       </div>
     </div>
     <div class="reader-stage">
@@ -562,19 +536,10 @@
     </div>
   </div>
 
-  <script type="module">
-    // Paste your Firebase Web App config below:
-    const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-      appId: "YOUR_APP_ID"
-    };
-
-    const isFirebaseConfigured =
-      firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_");
+  <script>
+    // Optional: hardcode your defaults here so any device loads your shelf instantly
+    const DEFAULT_API_KEY = "";
+    const DEFAULT_FOLDER_ID = "";
 
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -591,48 +556,22 @@
     ];
 
     const DEMO_BOOKS = [
-      {
-        id: "demo-1",
-        title: "Phillips' Science of Dental Materials",
-        author: "Kenneth J. Anusavice",
-        category: "Dental Materials",
-        favorite: true,
-        lastPage: 42,
-        totalPages: 580,
-        updatedAt: Date.now() - 1000 * 60 * 30,
-        pdfUrl: ""
-      },
-      {
-        id: "demo-2",
-        title: "Textbook of Prosthodontics",
-        author: "Deepak Nallaswamy",
-        category: "Prosthodontics",
-        favorite: true,
-        lastPage: 18,
-        totalPages: 840,
-        updatedAt: Date.now() - 1000 * 60 * 60 * 6,
-        pdfUrl: ""
-      },
-      {
-        id: "demo-3",
-        title: "Shafer's Textbook of Oral Pathology",
-        author: "R. Rajendran",
-        category: "Oral Pathology",
-        favorite: false,
-        lastPage: 5,
-        totalPages: 960,
-        updatedAt: Date.now() - 1000 * 60 * 60 * 24,
-        pdfUrl: ""
-      }
+      { id: "demo-1", title: "Phillips' Science of Dental Materials", size: 48200000, category: "Dental Materials", favorite: true },
+      { id: "demo-2", title: "Textbook of Prosthodontics", size: 62400000, category: "Prosthodontics", favorite: false },
+      { id: "demo-3", title: "Shafer's Textbook of Oral Pathology", size: 71100000, category: "Oral Pathology", favorite: true }
     ];
 
     const MIN_SCALE = 0.5;
     const MAX_SCALE = 3.0;
     const ZOOM_STEP = 0.2;
 
+    const $ = (id) => document.getElementById(id);
     let state = {
-      user: null,
+      apiKey: localStorage.getItem("folio-gdrive-key") || DEFAULT_API_KEY,
+      folderId: localStorage.getItem("folio-gdrive-folder") || DEFAULT_FOLDER_ID,
       books: [],
+      favorites: JSON.parse(localStorage.getItem("folio-favs") || "[]"),
+      progress: JSON.parse(localStorage.getItem("folio-progress") || "{}"),
       activeCategory: "All",
       search: "",
       listView: false,
@@ -642,18 +581,10 @@
       scale: 1.25
     };
 
-    let fb = null;
-    const $ = (id) => document.getElementById(id);
-    const libraryGrid = $("libraryGrid");
-    const categoryPills = $("categoryPills");
-    const emptyState = $("emptyState");
-    const configBanner = $("configBanner");
-
     // Theme
     const savedTheme = localStorage.getItem("folio-theme") || "dark";
     document.documentElement.setAttribute("data-theme", savedTheme);
     $("themeToggle").textContent = savedTheme === "dark" ? "☀️" : "🌙";
-
     $("themeToggle").addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
@@ -661,18 +592,35 @@
       $("themeToggle").textContent = next === "dark" ? "☀️" : "🌙";
     });
 
-    // View toggle
+    // View toggle & Search
     $("viewToggle").addEventListener("click", () => {
       state.listView = !state.listView;
-      libraryGrid.className = state.listView ? "shelf-list" : "shelf-grid";
+      $("libraryGrid").className = state.listView ? "shelf-list" : "shelf-grid";
       $("viewToggle").textContent = state.listView ? "Shelf View" : "List View";
     });
-
-    // Search
     $("searchInput").addEventListener("input", (e) => {
       state.search = e.target.value.trim().toLowerCase();
       renderBooks();
     });
+
+    function extractFolderId(input) {
+      const trimmed = (input || "").trim();
+      const match = trimmed.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+      if (match) return match[1];
+      const idMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (idMatch) return idMatch[1];
+      return trimmed;
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return "";
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+    }
+
+    function cleanTitle(name) {
+      return (name || "Untitled").replace(/\.pdf$/i, "");
+    }
 
     function getCoverGradient(str) {
       let h = 0;
@@ -680,60 +628,53 @@
       return COVER_PALETTES[h % COVER_PALETTES.length];
     }
 
-    async function init() {
-      if (!isFirebaseConfigured) {
-        configBanner.classList.remove("hidden");
+    async function fetchDrivePdfs() {
+      if (!state.apiKey || !state.folderId) {
+        $("configBanner").classList.remove("hidden");
         state.books = [...DEMO_BOOKS];
         renderCategories();
         renderBooks();
         return;
       }
 
-      const [{ initializeApp }, authMod, fsMod, stMod] = await Promise.all([
-        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
-        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
-        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"),
-        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js")
-      ]);
+      $("configBanner").classList.add("hidden");
+      $("refreshBtn").textContent = "Syncing...";
 
-      const app = initializeApp(firebaseConfig);
-      fb = {
-        auth: authMod.getAuth(app),
-        db: fsMod.getFirestore(app),
-        storage: stMod.getStorage(app),
-        authMod,
-        fsMod,
-        stMod
-      };
-
-      fb.authMod.onAuthStateChanged(fb.auth, async (user) => {
-        state.user = user;
-        $("authBtn").textContent = user ? "Sign Out" : "Sign In";
-        if (user) {
-          await loadCloudBooks();
-        } else {
-          state.books = [];
-          renderCategories();
-          renderBooks();
+      try {
+        const q = encodeURIComponent(
+          `'${state.folderId}' in parents and mimeType='application/pdf' and trashed=false`
+        );
+        const fields = encodeURIComponent("files(id,name,size,modifiedTime,webViewLink)");
+        const url = `https://www.googleapis.com/drive/v3/files?q=${q}&fields=${fields}&orderBy=name&pageSize=100&key=${encodeURIComponent(state.apiKey)}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err?.error?.message || `HTTP ${res.status}`);
         }
-      });
-    }
+        const data = await res.json();
+        state.books = (data.files || []).map((f) => ({
+          id: f.id,
+          title: cleanTitle(f.name),
+          size: Number(f.size || 0),
+          modifiedTime: f.modifiedTime,
+          webViewLink: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`,
+          category: "Drive"
+        }));
+      } catch (err) {
+        alert("Could not load Google Drive folder: " + err.message);
+        state.books = [];
+      } finally {
+        $("refreshBtn").textContent = "↻ Sync";
+      }
 
-    async function loadCloudBooks() {
-      if (!fb || !state.user) return;
-      const col = fb.fsMod.collection(fb.db, "users", state.user.uid, "books");
-      const snap = await fb.fsMod.getDocs(col);
-      state.books = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       renderCategories();
       renderBooks();
     }
 
     function renderCategories() {
       const custom = [...new Set(state.books.map((b) => b.category).filter(Boolean))];
-      const pills = ["All", "Favorites", "Recently Read", ...custom];
-      categoryPills.innerHTML = "";
+      const pills = ["All", "Favorites", ...custom];
+      $("categoryPills").innerHTML = "";
       pills.forEach((cat) => {
         const btn = document.createElement("button");
         btn.className = "pill" + (state.activeCategory === cat ? " active" : "");
@@ -743,16 +684,14 @@
           renderCategories();
           renderBooks();
         };
-        categoryPills.appendChild(btn);
+        $("categoryPills").appendChild(btn);
       });
     }
 
     function renderBooks() {
       let list = [...state.books];
       if (state.activeCategory === "Favorites") {
-        list = list.filter((b) => b.favorite);
-      } else if (state.activeCategory === "Recently Read") {
-        list = list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 10);
+        list = list.filter((b) => state.favorites.includes(b.id));
       } else if (state.activeCategory !== "All") {
         list = list.filter((b) => b.category === state.activeCategory);
       }
@@ -761,198 +700,124 @@
         list = list.filter(
           (b) =>
             (b.title || "").toLowerCase().includes(state.search) ||
-            (b.author || "").toLowerCase().includes(state.search) ||
             (b.category || "").toLowerCase().includes(state.search)
         );
       }
 
-      libraryGrid.innerHTML = "";
+      const grid = $("libraryGrid");
+      grid.innerHTML = "";
       if (list.length === 0) {
-        emptyState.classList.remove("hidden");
+        $("emptyState").classList.remove("hidden");
         return;
       }
-      emptyState.classList.add("hidden");
+      $("emptyState").classList.add("hidden");
 
       list.forEach((book) => {
-        const pct = book.totalPages ? Math.min(100, Math.round(((book.lastPage || 1) / book.totalPages) * 100)) : 0;
+        const saved = state.progress[book.id] || {};
+        const lastPage = saved.lastPage || 1;
+        const totalPages = saved.totalPages || 0;
+        const pct = totalPages ? Math.min(100, Math.round((lastPage / totalPages) * 100)) : 0;
+        const isFav = state.favorites.includes(book.id);
+
         const card = document.createElement("article");
         card.className = "book-card";
         card.innerHTML = `
-          <div class="cover" style="background:${getCoverGradient(book.title || "Folio")}">
-            <span class="cover-cat">${book.category || "Book"}</span>
+          <div class="cover" style="background:${getCoverGradient(book.title)}">
+            <span class="cover-cat">${book.category || "PDF"}</span>
             <div class="cover-title">${book.title}</div>
-            <span class="cover-author">${book.author || "Unknown Author"}</span>
+            <span class="cover-author">${formatSize(book.size) || "Cloud PDF"}</span>
           </div>
           <div class="book-meta">
             <div class="book-title" title="${book.title}">${book.title}</div>
             <div class="book-sub">
-              <span>${book.author || "—"}</span>
-              <span>p. ${book.lastPage || 1}${book.totalPages ? "/" + book.totalPages : ""}</span>
+              <span>${formatSize(book.size)}</span>
+              <span>p. ${lastPage}${totalPages ? "/" + totalPages : ""}</span>
             </div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
             <div class="card-actions">
-              <button data-fav="${book.id}">${book.favorite ? "★ Saved" : "☆ Save"}</button>
-              <button class="btn-danger" data-del="${book.id}">Delete</button>
+              <button data-fav="${book.id}">${isFav ? "★ Saved" : "☆ Save"}</button>
+              <button data-open="${book.id}">Read</button>
             </div>
           </div>
         `;
 
         card.addEventListener("click", (e) => {
-          if (e.target.closest("button")) return;
+          if (e.target.closest("[data-fav]")) return;
           openReader(book);
         });
 
-        card.querySelector("[data-fav]").addEventListener("click", async () => {
-          book.favorite = !book.favorite;
-          if (fb && state.user) {
-            const ref = fb.fsMod.doc(fb.db, "users", state.user.uid, "books", book.id);
-            await fb.fsMod.updateDoc(ref, { favorite: book.favorite });
+        card.querySelector("[data-fav]").addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (state.favorites.includes(book.id)) {
+            state.favorites = state.favorites.filter((x) => x !== book.id);
+          } else {
+            state.favorites.push(book.id);
           }
+          localStorage.setItem("folio-favs", JSON.stringify(state.favorites));
           renderBooks();
         });
 
-        card.querySelector("[data-del]").addEventListener("click", async () => {
-          if (!confirm(`Remove "${book.title}" from your shelf?`)) return;
-          if (fb && state.user) {
-            await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, "users", state.user.uid, "books", book.id));
-            if (book.storagePath) {
-              await fb.stMod.deleteObject(fb.stMod.ref(fb.storage, book.storagePath)).catch(() => {});
-            }
-          }
-          state.books = state.books.filter((b) => b.id !== book.id);
-          renderCategories();
-          renderBooks();
-        });
-
-        libraryGrid.appendChild(card);
+        grid.appendChild(card);
       });
     }
 
-    // Modals
-    $("uploadBtn").addEventListener("click", () => {
-      if (isFirebaseConfigured && !state.user) {
-        $("authModal").classList.remove("hidden");
-        return;
-      }
-      $("uploadModal").classList.remove("hidden");
+    // Settings Modal
+    $("settingsBtn").addEventListener("click", () => {
+      $("folderInput").value = state.folderId;
+      $("apiKeyInput").value = state.apiKey;
+      $("settingsStatus").textContent = "";
+      $("settingsModal").classList.remove("hidden");
     });
-    $("cancelUpload").addEventListener("click", () => $("uploadModal").classList.add("hidden"));
+    $("cancelSettings").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
+    $("refreshBtn").addEventListener("click", fetchDrivePdfs);
 
-    $("authBtn").addEventListener("click", async () => {
-      if (fb && state.user) {
-        await fb.authMod.signOut(fb.auth);
-      } else {
-        $("authModal").classList.remove("hidden");
-      }
-    });
-    $("cancelAuth").addEventListener("click", () => $("authModal").classList.add("hidden"));
-
-    $("authForm").addEventListener("submit", async (e) => {
+    $("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!fb) {
-        $("authStatus").textContent = "Paste your Firebase config into firebaseConfig first.";
+      const folderId = extractFolderId($("folderInput").value);
+      const apiKey = $("apiKeyInput").value.trim();
+      if (!folderId || !apiKey) {
+        $("settingsStatus").textContent = "Please enter both a valid folder link/ID and API key.";
         return;
       }
-      const email = $("authEmail").value.trim();
-      const pass = $("authPassword").value;
-      $("authStatus").textContent = "";
-      try {
-        await fb.authMod.signInWithEmailAndPassword(fb.auth, email, pass);
-      } catch {
-        try {
-          await fb.authMod.createUserWithEmailAndPassword(fb.auth, email, pass);
-        } catch (err) {
-          $("authStatus").textContent = err.message;
-          return;
-        }
-      }
-      $("authModal").classList.add("hidden");
+      state.folderId = folderId;
+      state.apiKey = apiKey;
+      localStorage.setItem("folio-gdrive-folder", folderId);
+      localStorage.setItem("folio-gdrive-key", apiKey);
+      $("settingsModal").classList.add("hidden");
+      await fetchDrivePdfs();
     });
 
-    $("googleSignInBtn").addEventListener("click", async () => {
-      if (!fb) {
-        $("authStatus").textContent = "Paste your Firebase config into firebaseConfig first.";
-        return;
-      }
-      const provider = new fb.authMod.GoogleAuthProvider();
-      await fb.authMod.signInWithPopup(fb.auth, provider);
-      $("authModal").classList.add("hidden");
-    });
-
-    $("uploadForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const file = $("bookFile").files[0];
-      if (!file) return;
-
-      const title = $("bookTitle").value.trim();
-      const author = $("bookAuthor").value.trim();
-      const category = $("bookCategory").value.trim() || "General";
-
-      if (!fb || !state.user) {
-        const blobUrl = URL.createObjectURL(file);
-        state.books.unshift({
-          id: "local-" + Date.now(),
-          title,
-          author,
-          category,
-          favorite: false,
-          lastPage: 1,
-          totalPages: 0,
-          updatedAt: Date.now(),
-          pdfUrl: blobUrl
-        });
-        renderCategories();
-        renderBooks();
-        $("uploadForm").reset();
-        $("uploadModal").classList.add("hidden");
-        return;
-      }
-
-      $("uploadStatus").textContent = "Uploading PDF to cloud...";
-      const storagePath = `users/${state.user.uid}/books/${Date.now()}-${file.name}`;
-      const fileRef = fb.stMod.ref(fb.storage, storagePath);
-      await fb.stMod.uploadBytes(fileRef, file);
-      const pdfUrl = await fb.stMod.getDownloadURL(fileRef);
-
-      await fb.fsMod.addDoc(fb.fsMod.collection(fb.db, "users", state.user.uid, "books"), {
-        title,
-        author,
-        category,
-        favorite: false,
-        lastPage: 1,
-        totalPages: 0,
-        pdfUrl,
-        storagePath,
-        updatedAt: Date.now()
-      });
-
-      $("uploadStatus").textContent = "";
-      $("uploadForm").reset();
-      $("uploadModal").classList.add("hidden");
-      await loadCloudBooks();
-    });
-
+    // PDF Reader (streams directly from Google Drive API alt=media)
     function updateZoomLabel() {
       const el = $("zoomReset");
       if (el) el.textContent = `${Math.round(state.scale * 100)}%`;
     }
 
     async function openReader(book) {
-      if (!book.pdfUrl) {
-        alert("This is a sample shelf item. Upload a real PDF to open it in the reader!");
+      if (book.id.startsWith("demo-")) {
+        alert("This is a sample shelf item. Connect your public Google Drive folder to stream real PDFs!");
         return;
       }
       state.readerBook = book;
-      state.pageNum = book.lastPage || 1;
+      const saved = state.progress[book.id] || {};
+      state.pageNum = saved.lastPage || 1;
       $("readerTitle").textContent = book.title;
       $("readerOverlay").classList.remove("hidden");
+      $("openDriveBtn").onclick = () => window.open(book.webViewLink, "_blank", "noopener");
 
-      const doc = await pdfjsLib.getDocument(book.pdfUrl).promise;
-      state.pdfDoc = doc;
-      book.totalPages = doc.numPages;
-      $("pageCount").textContent = `/ ${doc.numPages}`;
-      $("pageJump").max = doc.numPages;
-      await renderPage();
+      try {
+        const mediaUrl = `https://www.googleapis.com/drive/v3/files/${book.id}?alt=media&key=${encodeURIComponent(state.apiKey)}`;
+        const doc = await pdfjsLib.getDocument(mediaUrl).promise;
+        state.pdfDoc = doc;
+        $("pageCount").textContent = `/ ${doc.numPages}`;
+        $("pageJump").max = doc.numPages;
+        if (state.pageNum > doc.numPages) state.pageNum = 1;
+        await renderPage();
+      } catch (err) {
+        alert("Unable to stream PDF in-app. Opening in Google Drive instead.\n(" + err.message + ")");
+        $("readerOverlay").classList.add("hidden");
+        window.open(book.webViewLink, "_blank", "noopener");
+      }
     }
 
     async function renderPage() {
@@ -974,16 +839,11 @@
       updateZoomLabel();
 
       if (state.readerBook) {
-        state.readerBook.lastPage = state.pageNum;
-        state.readerBook.updatedAt = Date.now();
-        if (fb && state.user) {
-          const ref = fb.fsMod.doc(fb.db, "users", state.user.uid, "books", state.readerBook.id);
-          await fb.fsMod.updateDoc(ref, {
-            lastPage: state.pageNum,
-            totalPages: state.pdfDoc.numPages,
-            updatedAt: Date.now()
-          });
-        }
+        state.progress[state.readerBook.id] = {
+          lastPage: state.pageNum,
+          totalPages: state.pdfDoc.numPages
+        };
+        localStorage.setItem("folio-progress", JSON.stringify(state.progress));
       }
     }
 
@@ -1033,7 +893,11 @@
       }
     });
 
-    document.querySelector(".reader-stage").addEventListener(
+    const stage = document.querySelector(".reader-stage");
+    const canvasEl = $("pdfCanvas");
+
+    // Ctrl/Cmd + scroll wheel zoom
+    stage.addEventListener(
       "wheel",
       (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
@@ -1046,7 +910,79 @@
       { passive: false }
     );
 
-    init();
+    // --- Touch Gestures: Pinch-to-Zoom & Double-Tap (Chrome-style) ---
+    let pinchStartDist = 0;
+    let pinchStartScale = state.scale;
+    let pinchCurrentRatio = 1;
+    let isPinching = false;
+    let lastTapTime = 0;
+
+    function getTouchDistance(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+
+    stage.addEventListener("touchstart", (e) => {
+      if (!state.pdfDoc) return;
+
+      if (e.touches.length === 2) {
+        isPinching = true;
+        pinchStartDist = getTouchDistance(e.touches[0], e.touches[1]);
+        pinchStartScale = state.scale;
+        pinchCurrentRatio = 1;
+        canvasEl.style.transition = "none";
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapTime < 280) {
+          e.preventDefault();
+          state.scale = state.scale < 1.8 ? 2.0 : 1.0;
+          renderPage();
+        }
+        lastTapTime = now;
+      }
+    }, { passive: false });
+
+    stage.addEventListener("touchmove", (e) => {
+      if (!isPinching || e.touches.length !== 2 || !state.pdfDoc) return;
+      e.preventDefault();
+
+      const dist = getTouchDistance(e.touches[0], e.touches[1]);
+      if (pinchStartDist <= 0) return;
+
+      const rawRatio = dist / pinchStartDist;
+      const targetScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, pinchStartScale * rawRatio));
+      pinchCurrentRatio = targetScale / pinchStartScale;
+
+      canvasEl.style.transform = `scale(${pinchCurrentRatio})`;
+      const el = $("zoomReset");
+      if (el) el.textContent = `${Math.round(targetScale * 100)}%`;
+    }, { passive: false });
+
+    async function finishPinch() {
+      if (!isPinching) return;
+      isPinching = false;
+
+      const newScale = Math.min(
+        MAX_SCALE,
+        Math.max(MIN_SCALE, +(pinchStartScale * pinchCurrentRatio).toFixed(2))
+      );
+
+      const scrollRatioX = stage.scrollWidth ? stage.scrollLeft / stage.scrollWidth : 0;
+      const scrollRatioY = stage.scrollHeight ? stage.scrollTop / stage.scrollHeight : 0;
+
+      canvasEl.style.transform = "";
+      state.scale = newScale;
+      await renderPage();
+
+      stage.scrollLeft = scrollRatioX * stage.scrollWidth;
+      stage.scrollTop = scrollRatioY * stage.scrollHeight;
+    }
+
+    stage.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) finishPinch();
+    });
+    stage.addEventListener("touchcancel", finishPinch);
+
+    fetchDrivePdfs();
   </script>
 </body>
 </html>
